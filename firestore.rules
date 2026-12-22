@@ -1,0 +1,423 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isBootstrapAdmin() {
+      return isVerified() && request.auth.token.email == 'mkbaialsanibabu@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrapAdmin()
+        || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidLang(code) {
+      return code in ['ha', 'en', 'fr', 'ar', 'sw', 'yo', 'ig', 'pt'];
+    }
+    function isValidSpecies(sp) {
+      return sp in ['general', 'kaji', 'shanu', 'akuya', 'tumaki', 'zomo', 'kifi', 'agwagwa', 'rakumi'];
+    }
+    function isValidUrlOrEmpty(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https://.*'));
+    }
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+    function isValidAnimalId(a) {
+      return a in ['kaji', 'shanu', 'akuya', 'tumaki', 'zomo', 'kifi', 'agwagwa', 'rakumi'];
+    }
+
+    // 3. Entity Validation Blueprints (no existing()/diff() inside helpers)
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL',
+          'role', 'isPremium', 'accessStatus', 'preferredLanguage',
+          'createdAt', 'updatedAt', 'lastSeenAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'role', 'isPremium', 'accessStatus', 'preferredLanguage',
+          'createdAt', 'updatedAt', 'lastSeenAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 120
+        && isValidUrlOrEmpty(data.photoURL)
+        && data.role in ['user', 'admin']
+        && data.isPremium is bool
+        && data.accessStatus in ['active', 'suspended']
+        && isValidLang(data.preferredLanguage)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastSeenAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll([
+          'title', 'message', 'severity', 'active',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'message', 'severity', 'active',
+          'authorId', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 500
+        && data.severity in ['info', 'warning', 'urgent']
+        && data.active is bool
+        && isValidId(data.authorId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiUsageLog(data) {
+      return data.keys().hasAll(['userId', 'species', 'language', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'species', 'language', 'createdAt'])
+        && isValidId(data.userId)
+        && isValidSpecies(data.species)
+        && isValidLang(data.language)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFarmBatch(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'animalId', 'initialCount',
+          'startDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'animalId', 'initialCount',
+          'startDate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && isValidAnimalId(data.animalId)
+        && data.initialCount is int && data.initialCount >= 0 && data.initialCount <= 10000000
+        && isValidDateStr(data.startDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFarmEntry(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'batchId', 'date', 'type',
+          'category', 'amount', 'note', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'batchId', 'date', 'type',
+          'category', 'amount', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && isValidId(data.batchId)
+        && isValidDateStr(data.date)
+        && data.type in ['expense', 'income', 'mortality']
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 80
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.note is string && data.note.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEggLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'hensAlive', 'eggsCollected', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'hensAlive', 'eggsCollected', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidDateStr(data.date)
+        && data.hensAlive is int && data.hensAlive >= 0 && data.hensAlive <= 10000000
+        && data.eggsCollected is int && data.eggsCollected >= 0 && data.eggsCollected <= 10000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupportMessage(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userName', 'userEmail', 'category',
+          'subject', 'paymentRef', 'message', 'status',
+          'adminReply', 'repliedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userName', 'userEmail', 'category',
+          'subject', 'paymentRef', 'message', 'status',
+          'adminReply', 'repliedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userName is string && data.userName.size() <= 120
+        && data.userEmail is string && data.userEmail.size() > 0 && data.userEmail.size() <= 200
+        && data.category in ['payment', 'medicine', 'question', 'other']
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 120
+        && data.paymentRef is string && data.paymentRef.size() <= 120
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 1500
+        && data.status in ['open', 'replied', 'resolved']
+        && data.adminReply is string && data.adminReply.size() <= 1500
+        && data.repliedBy is string && data.repliedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Users (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastSeenAt == request.time
+        && (
+          (isBootstrapAdmin() && incoming().role in ['user', 'admin'] && incoming().accessStatus == 'active')
+          || (incoming().role == 'user' && incoming().isPremium == false && incoming().accessStatus == 'active')
+        );
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Admin can modify role, premium entitlement, and accessStatus
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'role', 'isPremium', 'accessStatus', 'updatedAt'
+            ])
+          )
+          // Tier 2: Owner can update safe profile/preference fields only
+          || (
+            isOwner(userId)
+            && incoming().lastSeenAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'preferredLanguage', 'lastSeenAt', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+
+      // 4a. User Farm Batches (strictly private to owner)
+      match /batches/{batchId} {
+        allow get: if isValidId(userId) && isValidId(batchId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isOwner(userId)
+          && isValidFarmBatch(incoming())
+          && incoming().id == batchId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(batchId)
+          && isOwner(userId)
+          && isValidFarmBatch(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'animalId', 'initialCount', 'startDate', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(batchId) && isOwner(userId);
+      }
+
+      // 4b. User Farm Entries (strictly private to owner)
+      match /entries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidFarmEntry(incoming())
+          && incoming().id == entryId
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidFarmEntry(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'batchId', 'date', 'type', 'category', 'amount', 'note', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidId(entryId) && isOwner(userId);
+      }
+
+      // 4c. User Daily Egg Logs (strictly private to owner)
+      match /eggLogs/{dateKey} {
+        allow get: if isValidId(userId) && isValidDateStr(dateKey) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId);
+
+        allow create: if isVerified()
+          && isValidId(userId)
+          && isValidDateStr(dateKey)
+          && isOwner(userId)
+          && isValidEggLog(incoming())
+          && incoming().date == dateKey
+          && incoming().ownerId == request.auth.uid
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerified()
+          && isValidId(userId)
+          && isValidDateStr(dateKey)
+          && isOwner(userId)
+          && isValidEggLog(incoming())
+          && incoming().date == existing().date
+          && incoming().ownerId == existing().ownerId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'hensAlive', 'eggsCollected', 'updatedAt'
+          ]);
+
+        allow delete: if isVerified() && isValidId(userId) && isValidDateStr(dateKey) && isOwner(userId);
+      }
+    }
+
+    // 5. Admins lookup documents
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    // 6. Broadcast Announcements (authored by admin, active items readable by signed-in users)
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && (isAdmin() || (isSignedIn() && existing().active == true));
+      allow list: if isAdmin() || (isSignedIn() && existing().active == true);
+
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'message', 'severity', 'active', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // 7. AI Usage Logs (write own metadata, admin reads/deletes for metrics)
+    match /aiUsageLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId)
+        && isVerified()
+        && isValidAiUsageLog(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // 8. Support Messages (PII isolated strictly to sender or admin; only admin replies/updates/deletes)
+    match /supportMessages/{messageId} {
+      allow get: if isValidId(messageId)
+        && (isAdmin() || (isVerified() && existing().userId == request.auth.uid));
+
+      allow list: if isAdmin() || (isVerified() && existing().userId == request.auth.uid);
+
+      allow create: if isValidId(messageId)
+        && isVerified()
+        && isValidSupportMessage(incoming())
+        && incoming().id == messageId
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'open'
+        && incoming().adminReply == ''
+        && incoming().repliedBy == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(messageId)
+        && isAdmin()
+        && isValidSupportMessage(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().userName == existing().userName
+        && incoming().category == existing().category
+        && incoming().subject == existing().subject
+        && incoming().paymentRef == existing().paymentRef
+        && incoming().message == existing().message
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminReply', 'repliedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

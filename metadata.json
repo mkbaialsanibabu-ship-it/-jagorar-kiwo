@@ -1,0 +1,6 @@
+{
+  "name": "Jagorar Kiwo",
+  "description": "Manhajar koyo da jagorar kiwon kaji, shanu, akuya, tumaki, zomo, kifi da sauran dabbobi tare da ƙa'idojin kiwo da maganin cututtukansu a harshen Hausa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

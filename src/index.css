@@ -1,0 +1,215 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --jk-canvas: #F7F9F7;
+  --jk-surface: #FFFFFF;
+  --jk-surface-muted: #EEF3EE;
+  --jk-border: #DCE4DD;
+  --jk-ink: #132018;
+  --jk-ink-muted: #4A584F;
+  --jk-ink-soft: #637268;
+  --jk-accent: #1B5E3C;
+  --jk-accent-hover: #14472D;
+  --jk-accent-soft: #E6F0EA;
+  --jk-warning: #B45309;
+  --jk-warning-soft: #FEF3C7;
+  --jk-danger: #991B1B;
+  --jk-danger-soft: #FEE2E2;
+}
+
+.dark {
+  --jk-canvas: #0D1611;
+  --jk-surface: #14221A;
+  --jk-surface-muted: #1D2E24;
+  --jk-border: #2B4033;
+  --jk-ink: #ECF3EE;
+  --jk-ink-muted: #B6C7BC;
+  --jk-ink-soft: #8EA396;
+  --jk-accent: #22784C;
+  --jk-accent-hover: #2A8C5A;
+  --jk-accent-soft: #173023;
+  --jk-warning: #FCD34D;
+  --jk-warning-soft: #3D2E10;
+  --jk-danger: #FCA5A5;
+  --jk-danger-soft: #3D1518;
+}
+
+@theme inline {
+  --font-display: "Lora", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--jk-canvas);
+  --color-surface: var(--jk-surface);
+  --color-surface-muted: var(--jk-surface-muted);
+  --color-border-subtle: var(--jk-border);
+  --color-ink: var(--jk-ink);
+  --color-ink-muted: var(--jk-ink-muted);
+  --color-ink-soft: var(--jk-ink-soft);
+  --color-accent: var(--jk-accent);
+  --color-accent-hover: var(--jk-accent-hover);
+  --color-accent-soft: var(--jk-accent-soft);
+  --color-warning: var(--jk-warning);
+  --color-warning-soft: var(--jk-warning-soft);
+  --color-danger: var(--jk-danger);
+  --color-danger-soft: var(--jk-danger-soft);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--jk-canvas);
+    color: var(--jk-ink);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, select, input {
+    &:focus-visible {
+      outline: 2px solid var(--jk-accent);
+      outline-offset: 2px;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes jk-airflow {
+  0% {
+    stroke-dashoffset: 60;
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.25;
+  }
+}
+
+@keyframes jk-vapor {
+  0% {
+    transform: translateY(0) scaleX(1);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-28px) scaleX(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes jk-fan-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes jk-pant {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes jk-shiver {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-1px);
+  }
+  75% {
+    transform: translateX(1px);
+  }
+}
+
+.jk-airflow-line {
+  stroke-dasharray: 12 10;
+  animation: jk-airflow 2.4s linear infinite;
+}
+
+.jk-airflow-fast {
+  stroke-dasharray: 14 8;
+  animation: jk-airflow 1.1s linear infinite;
+}
+
+.jk-vapor-rise {
+  animation: jk-vapor 3.2s ease-out infinite;
+}
+
+.jk-fan-blades {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: jk-fan-spin 0.9s linear infinite;
+}
+
+.jk-bird-pant {
+  animation: jk-pant 0.8s ease-in-out infinite;
+}
+
+.jk-bird-shiver {
+  animation: jk-shiver 0.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  :root,
+  .dark {
+    --jk-canvas: #FFFFFF;
+    --jk-surface: #FFFFFF;
+    --jk-surface-muted: #F3F4F6;
+    --jk-border: #D1D5DB;
+    --jk-ink: #000000;
+    --jk-ink-muted: #374151;
+    --jk-ink-soft: #4B5563;
+    --jk-accent: #1B5E3C;
+    --jk-accent-soft: #E6F0EA;
+  }
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+  table {
+    page-break-inside: auto;
+  }
+  tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+}

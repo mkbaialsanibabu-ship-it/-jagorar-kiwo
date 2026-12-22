@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#1B5E3C"/>
+  <!-- Stylized leaf + rising sun + crest symbolizing healthy farming & growth -->
+  <circle cx="256" cy="212" r="78" fill="#86EFAC" opacity="0.22"/>
+  <path d="M256 108 C 194 148, 152 214, 158 298 C 216 298, 256 266, 256 210 C 256 266, 296 298, 354 298 C 360 214, 318 148, 256 108 Z" fill="#F7F9F7"/>
+  <path d="M256 138 L256 368" stroke="#1B5E3C" stroke-width="18" stroke-linecap="round"/>
+  <path d="M256 250 L204 206" stroke="#1B5E3C" stroke-width="14" stroke-linecap="round"/>
+  <path d="M256 250 L308 206" stroke="#1B5E3C" stroke-width="14" stroke-linecap="round"/>
+  <rect x="138" y="366" width="236" height="22" rx="11" fill="#86EFAC"/>
+</svg>
