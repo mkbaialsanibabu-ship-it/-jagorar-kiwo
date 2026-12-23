@@ -1,6 +1,7 @@
-// Netlify Server hosts the existing Express app as its native request listener.
+// Set production mode before loading the Express application.
 process.env.NODE_ENV = 'production';
 
-import app from '../../server.ts';
+// Netlify Server hosts the exported Express app directly.
+const {default: app} = await import('../../server.ts');
 
 export default app;
