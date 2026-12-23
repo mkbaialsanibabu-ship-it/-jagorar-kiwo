@@ -1,5 +1,6 @@
-// Netlify Server entry point.
-// The existing Express backend expects production mode on hosted deployments.
+// Netlify Server hosts the existing Express app as its native request listener.
 process.env.NODE_ENV = 'production';
 
-await import('../../server.ts');
+import app from '../../server.ts';
+
+export default app;
