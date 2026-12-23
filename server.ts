@@ -372,7 +372,7 @@ function recordVerifiedTransaction(
   return {payload, receiptToken: signReceipt(payload)};
 }
 
-const app = express();
+export const app = express();
 app.set('trust proxy', 1);
 
 const defaultJsonParser = express.json({limit: '64kb'});
@@ -1058,33 +1058,47 @@ app.get('/api/health', (_req, res) => {
   res.json({ok: true});
 });
 
-async function start() {
-  if (!isProd) {
-    const {createServer: createViteServer} = await import('vite');
-    const vite = await createViteServer({
-      server: {middlewareMode: true},
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
-    });
-  }
+if (isProd) {
+  const distPath = path.resolve(__dirname, 'dist');
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => {
+    const indexFile = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexFile)) {
+      res.sendFile(indexFile);
+    } else {
+      res.status(404).send('Build output not found.');
+    }
+  });
+}
 
+async function startDevelopmentServer() {
+  const {createServer: createViteServer} = await import('vite');
+  const vite = await createViteServer({
+    server: {middlewareMode: true},
+    appType: 'spa',
+  });
+  app.use(vite.middlewares);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Jagorar Kiwo server running on http://localhost:${PORT}`);
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+// Netlify imports the Express app and hosts it directly. Only start a
+// standalone listener when this file is executed as the local Node entry point.
+const isDirectExecution =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectExecution) {
+  if (isProd) {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Jagorar Kiwo server running on http://localhost:${PORT}`);
+    });
+  } else {
+    startDevelopmentServer().catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+  }
+}
+
+export default app;
