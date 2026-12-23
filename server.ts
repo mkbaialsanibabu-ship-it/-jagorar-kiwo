@@ -33,11 +33,20 @@ const adminApp =
       : initializeApp({projectId: firebaseProjectId})
     : null;
 
-// Shared server-side Gemini client (API key stays strictly on the server)
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
-});
+// Create the Gemini client lazily so the server can start even before the
+// optional AI key is configured. The key remains server-side only.
+let ai: GoogleGenAI | null = null;
+function getAIClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
+  if (!ai) {
+    ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
+    });
+  }
+  return ai;
+}
 
 const SUPPORTED_LANGUAGES: Record<string, {name: string; nativeName: string; instruction: string}> = {
   ha: {
@@ -363,7 +372,7 @@ function recordVerifiedTransaction(
   return {payload, receiptToken: signReceipt(payload)};
 }
 
-const app = express();
+export const app = express();
 app.set('trust proxy', 1);
 
 const defaultJsonParser = express.json({limit: '64kb'});
@@ -828,7 +837,7 @@ app.post('/api/ai-advisor', async (req, res) => {
       // Flush an initial ping so proxies open the stream immediately
       res.write(': ok\n\n');
 
-      const stream = await ai.interactions.create({
+      const stream = await getAIClient().interactions.create({
         model: 'gemini-helium',
         input: modelInput,
         system_instruction: systemInstruction,
@@ -865,7 +874,7 @@ app.post('/api/ai-advisor', async (req, res) => {
       return;
     }
 
-    const interaction = await ai.interactions.create({
+    const interaction = await getAIClient().interactions.create({
       model: 'gemini-helium',
       input: modelInput,
       system_instruction: systemInstruction,
@@ -999,7 +1008,7 @@ app.post('/api/translate', async (req, res) => {
       `INPUT: ${JSON.stringify(missingItems.map((m) => m.text))}`,
     ].join('\n');
 
-    const interaction = await ai.interactions.create({
+    const interaction = await getAIClient().interactions.create({
       model: 'gemini-helium',
       input: prompt,
       generation_config: {thinking_level: 'minimal'},
@@ -1049,33 +1058,47 @@ app.get('/api/health', (_req, res) => {
   res.json({ok: true});
 });
 
-async function start() {
-  if (!isProd) {
-    const {createServer: createViteServer} = await import('vite');
-    const vite = await createViteServer({
-      server: {middlewareMode: true},
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distPath, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
-    });
-  }
+if (isProd) {
+  const distPath = path.resolve(__dirname, 'dist');
+  app.use(express.static(distPath));
+  app.get('*', (_req, res) => {
+    const indexFile = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexFile)) {
+      res.sendFile(indexFile);
+    } else {
+      res.status(404).send('Build output not found.');
+    }
+  });
+}
 
+async function startDevelopmentServer() {
+  const {createServer: createViteServer} = await import('vite');
+  const vite = await createViteServer({
+    server: {middlewareMode: true},
+    appType: 'spa',
+  });
+  app.use(vite.middlewares);
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Jagorar Kiwo server running on http://localhost:${PORT}`);
   });
 }
 
-start().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+// Netlify imports the Express app and hosts it directly. Only start a
+// standalone listener when this file is executed as the local Node entry point.
+const isDirectExecution =
+  Boolean(process.argv[1]) && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectExecution) {
+  if (isProd) {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Jagorar Kiwo server running on http://localhost:${PORT}`);
+    });
+  } else {
+    startDevelopmentServer().catch((err) => {
+      console.error('Failed to start server:', err);
+      process.exit(1);
+    });
+  }
+}
+
+export default app;
