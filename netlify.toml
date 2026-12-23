@@ -2,16 +2,8 @@
   command = "npm run build"
   publish = "dist"
 
-# Keep the existing Express API on the live Render service.
-# Proxying preserves request methods, JSON bodies, auth headers and SSE responses.
-[[redirects]]
-  from = "/api/*"
-  to = "https://jagorar-kiwo.onrender.com/api/:splat"
-  status = 200
-  force = true
+[build.environment]
+  NODE_VERSION = "24"
 
-# Client-side application routes.
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+[server]
+  region = "fra"
