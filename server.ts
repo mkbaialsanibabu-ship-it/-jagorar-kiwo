@@ -33,11 +33,20 @@ const adminApp =
       : initializeApp({projectId: firebaseProjectId})
     : null;
 
-// Shared server-side Gemini client (API key stays strictly on the server)
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
-});
+// Create the Gemini client lazily so the server can start even before the
+// optional AI key is configured. The key remains server-side only.
+let ai: GoogleGenAI | null = null;
+function getAIClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) throw new Error('GEMINI_API_KEY is not configured');
+  if (!ai) {
+    ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
+    });
+  }
+  return ai;
+}
 
 const SUPPORTED_LANGUAGES: Record<string, {name: string; nativeName: string; instruction: string}> = {
   ha: {
@@ -828,7 +837,7 @@ app.post('/api/ai-advisor', async (req, res) => {
       // Flush an initial ping so proxies open the stream immediately
       res.write(': ok\n\n');
 
-      const stream = await ai.interactions.create({
+      const stream = await getAIClient().interactions.create({
         model: 'gemini-helium',
         input: modelInput,
         system_instruction: systemInstruction,
@@ -865,7 +874,7 @@ app.post('/api/ai-advisor', async (req, res) => {
       return;
     }
 
-    const interaction = await ai.interactions.create({
+    const interaction = await getAIClient().interactions.create({
       model: 'gemini-helium',
       input: modelInput,
       system_instruction: systemInstruction,
@@ -999,7 +1008,7 @@ app.post('/api/translate', async (req, res) => {
       `INPUT: ${JSON.stringify(missingItems.map((m) => m.text))}`,
     ].join('\n');
 
-    const interaction = await ai.interactions.create({
+    const interaction = await getAIClient().interactions.create({
       model: 'gemini-helium',
       input: prompt,
       generation_config: {thinking_level: 'minimal'},
